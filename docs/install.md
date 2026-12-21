@@ -18,7 +18,7 @@ cd mentos-agent
 
 ## 反代界面（可选，推荐）
 
-守护进程监听 `127.0.0.1:8790`，界面在 `/mentos-app/`。用 Caddy/nginx 把它和 Open WebUI 放在同一域名下，例如 Open WebUI 在 `/`、mentos 在 `/mentos-app/`，这样登录态共享。只在本机用也可以直接开 `http://127.0.0.1:8790/mentos-app/`，用 `~/mentos/token` 里的令牌登录。
+守护进程监听 `127.0.0.1:8790`，界面在 `/mentos-app/`。用 Caddy/nginx 把它和 Open WebUI 放在同一域名下，例如 Open WebUI 在 `/`、mentos 在 `/mentos-app/`，这样登录态共享。根路径打开的是 Open WebUI（备用），建议在 Open WebUI 管理设置里加一条不可关闭的横幅（Banners），内容写可点链接 `[进入 mentos 界面](/mentos-app/)`，PC 打开根路径一眼就能点进去；mentos 模型描述里也写明 `/mentos-app/`。只在本机用也可以直接开 `http://127.0.0.1:8790/mentos-app/`，用 `~/mentos/token` 里的令牌登录。
 
 ## 第一次使用
 

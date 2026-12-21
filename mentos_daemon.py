@@ -3180,8 +3180,7 @@ function render(){
   <div class="glab">入口</div><div class="gcard">
   <a class="grow" href="/" style="color:var(--tx);text-decoration:none"><span class="gic" style="background:#111">O</span>
   <span class="gb">Open WebUI 对话（备用）</span><span class="chev">›</span></a>
-  <a class="grow" href="/mentos-panel/" style="color:var(--tx);text-decoration:none"><span class="gic" style="background:#8a8a8e">▦</span>
-  <span class="gb">旧任务面板</span><span class="chev">›</span></a></div>
+</div>
   <p class="sub" style="margin-top:16px">mentos 在沙箱里干活也能操作沙箱外：联网、装包、写轮询脚本常驻值守；沙箱外默认同意，凭据走保险柜，Memos 走内网 127.0.0.1:5230。</p>`;
  }
  M.innerHTML=html;
