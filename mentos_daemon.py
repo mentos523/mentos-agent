@@ -2705,10 +2705,11 @@ button.grow{width:100%;background:none;border-left:0;border-right:0;border-top:0
 .cbtn svg{width:21px;height:21px;stroke:var(--mut);fill:none;stroke-width:1.7;stroke-linecap:round}
 textarea{padding:8px 2px}
 .chips{display:none}.chips.show{display:flex}
-@media(max-width:1023px){.tabs{position:fixed;top:auto;left:16px;right:16px;bottom:calc(10px + env(safe-area-inset-bottom));
- z-index:8;padding:0}.tabbar{box-shadow:0 6px 24px rgba(0,0,0,.10)}
- main{padding-bottom:230px}main.nocomposer{padding-bottom:110px}
- .composer{bottom:calc(76px + env(safe-area-inset-bottom))}#toast{bottom:230px}}
+@media(max-width:1023px){.tabs{position:fixed;top:auto;left:0;right:0;bottom:0;
+ z-index:8;padding:8px 16px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}
+ .tabbar{box-shadow:0 6px 24px rgba(0,0,0,.10)}
+ main{padding-bottom:246px}main.nocomposer{padding-bottom:126px}
+ .composer{bottom:calc(76px + env(safe-area-inset-bottom))}#toast{bottom:246px}}
 @media(min-width:1024px){.composer{left:300px}.tabs{display:none}}
 /* ui4: 侧边栏/主聊/旁聊/定位（2026-12-18 用户截图地面真相） */
 #scrim{position:fixed;inset:0;background:rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:.25s;z-index:18}
@@ -2757,7 +2758,7 @@ textarea{padding:8px 2px}
 .scope-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .scope-row button{border:1px solid var(--bd);background:var(--card);color:var(--mut);border-radius:999px;padding:6px 14px;font-size:13.5px;cursor:pointer;font:inherit}
 .scope-row button.on{background:var(--tx);color:var(--bg);border-color:var(--tx)}
-#tobottom{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(196px + env(safe-area-inset-bottom));
+#tobottom{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(212px + env(safe-area-inset-bottom));
  z-index:7;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;
  padding:8px 18px;font-size:14px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.12);display:none;font-family:inherit}
 #tobottom.show{display:block}
