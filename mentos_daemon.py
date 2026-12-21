@@ -2620,6 +2620,7 @@ textarea{flex:1;border:0;outline:0;resize:none;background:transparent;color:var(
 /* ui3: 上游 agent 复刻对齐（2026-12-18 参考包） */
 :root{--bg:#fbfbfc;--bubble:#efeff1;--blue:#d3e7fd;--allow:#2456e6}
 body{background:var(--bg)}
+html,body,#main{overflow-anchor:none}
 .wrap{max-width:700px}
 @media(min-width:1024px){.wrap{max-width:1080px;display:grid;grid-template-columns:250px 1fr;column-gap:36px}
  .side{display:block!important;grid-row:1/span 10}.top,.tabs,main,#banner,#login{grid-column:2}
@@ -2848,9 +2849,21 @@ let tasks=[],watchers=null,settings={thinking:true},filter="all",offset=0,lastOk
  expanded=new Set(),detailCache={},tempCard=null,sending=false,watcherSel=null,watcherDetail=null,connState="…";
 let vault={entries:[],requests:[]},connectors=[],vaultShownFor=new Set();
 let chats=[],currentChat=localStorage.getItem("mentosChat")||"main",library=null,toolsList=[],
- searchQ="",showArchived=false,forceBottom=true,lastChatSig="";
+ searchQ="",showArchived=false,forceBottom=true,lastChatSig="",
+ followBottom=true,progScrollUntil=0,lastMainHtml=null;
 const curChat=()=>chats.find(c=>c.id===currentChat)||{id:"main",title:"主聊天",kind:"main"};
-function nearBottom(){return innerHeight+scrollY>=document.documentElement.scrollHeight-160;}
+function nearBottom(px=90){return innerHeight+scrollY>=document.documentElement.scrollHeight-px;}
+function progScroll(fn){progScrollUntil=Date.now()+400;fn();
+ requestAnimationFrame(()=>{progScrollUntil=Date.now()+400;});}
+function captureAnchor(){if(tab!=="chat")return null;
+ for(const el of document.querySelectorAll(".msg[data-mid]")){
+  const r=el.getBoundingClientRect();
+  if(r.bottom>70)return{id:el.dataset.mid,top:r.top};}
+ return null;}
+function restoreAnchor(a){if(!a)return;
+ const el=document.querySelector(`.msg[data-mid="${CSS.escape(a.id)}"]`);
+ if(!el)return;const dy=el.getBoundingClientRect().top-a.top;
+ if(Math.abs(dy)>1)progScroll(()=>scrollBy(0,dy));}
 function fitBottom(){const comp=$("composer"),tabs=document.querySelector(".tabs");
  const ch=comp&&comp.style.display!=="none"?comp.getBoundingClientRect().height:0;
  const th=tabs&&getComputedStyle(tabs).position==="fixed"?tabs.getBoundingClientRect().height:0;
@@ -2858,7 +2871,9 @@ function fitBottom(){const comp=$("composer"),tabs=document.querySelector(".tabs
  $("main").style.paddingBottom=(dock+28)+"px";
  $("tobottom").style.bottom=(dock+18)+"px";
  document.documentElement.style.setProperty("--dock",dock+"px");}
-function scrollBottom(smooth){requestAnimationFrame(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:smooth?"smooth":"auto"}));}
+function scrollBottom(smooth){followBottom=true;
+ progScroll(()=>requestAnimationFrame(()=>progScroll(()=>
+  window.scrollTo({top:document.documentElement.scrollHeight,behavior:smooth?"smooth":"auto"}))));}
 function openDrawer(){document.body.classList.add("drawer");$("scrim").classList.add("show");}
 function closeDrawer(){document.body.classList.remove("drawer");$("scrim").classList.remove("show");}
 function switchChat(id){currentChat=id;localStorage.setItem("mentosChat",id);tab="chat";
@@ -2932,7 +2947,7 @@ function msgHtml(t){
  if(stuck)agent+=`<div class="alert" style="max-width:88%">已 ${dur(t.idle_sec)} 没有新活动，可能卡住了。${t.is_current?"可以继续等待，或取消后重试。":"执行进程已不在，可以直接重试或取消。"}</div>`;
  const acts=(t.actions||[]).map(a=>`<button class="abtn ${ACT[a]?ACT[a][1]:""}" data-act="${a}" data-id="${esc(t.id)}">${esc(actionLabel(t,a))}</button>`).join("");
  const open=expanded.has(t.id);
- return `<div class="msg">
+ return `<div class="msg" data-mid="${esc(t.id)}">
  <div class="ububble">${esc(t.instruction||t.title)}</div>
  <div style="margin-top:10px">${agent}</div>
  <div class="msgmeta"><span>${esc(ST[t.status]||t.status)}${stuck?" · 疑似卡住":""}</span>
@@ -3095,7 +3110,7 @@ function renderSide(){
  el.scrollTop=keepScroll;
 }
 function render(){
- const wasNear=nearBottom(),prevY=scrollY;
+ const anchor=(tab==="chat"&&!forceBottom&&!followBottom)?captureAnchor():null;
  renderTabs();renderSide();
  $("top").className="top"+(tab==="chat"?" compact":"");
  const h1=document.querySelector("#top h1");
@@ -3209,6 +3224,10 @@ function render(){
 </div>
   <p class="sub" style="margin-top:16px">mentos 在沙箱里干活也能操作沙箱外：联网、装包、写轮询脚本常驻值守；沙箱外默认同意，凭据走保险柜，Memos 走内网 127.0.0.1:5230。</p>`;
  }
+ if(html===lastMainHtml&&!forceBottom){
+  if(tab==="library"&&library===null)loadLibrary();
+  return;}
+ lastMainHtml=html;
  M.innerHTML=html;
  document.querySelectorAll(".fbtn").forEach(b=>b.onclick=()=>{filter=b.dataset.f;render();});
  document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>doAction(b.dataset.id,b.dataset.act,b));
@@ -3270,8 +3289,8 @@ function render(){
   const sig=tasks.filter(t=>(t.chat_id||"main")===currentChat)
    .map(t=>t.id+t.status+(t.summary||"").length).join("|")+(tempCard?"temp":"");
   const changed=sig!==lastChatSig;lastChatSig=sig;
-  if(forceBottom||wasNear){forceBottom=false;scrollBottom(false);$("tobottom").classList.remove("show");}
-  else{window.scrollTo({top:prevY});
+  if(forceBottom||followBottom){forceBottom=false;scrollBottom(false);$("tobottom").classList.remove("show");}
+  else{restoreAnchor(anchor);
    if(changed)$("tobottom").classList.add("show");}
  }else $("tobottom").classList.remove("show");
 }
@@ -3279,6 +3298,8 @@ async function loadLibrary(){try{const d=await api("/mentos-app/api/library");
  library=d.files;if(tab==="library")render();}
  catch(e){if(e.message==="unauth")showLogin();else{library=[];toast("资源库加载失败："+e.message);}}}
 function paintDetail(id){const el=$("traj-"+id),t=detailCache[id];if(!el||!t)return;
+ const anchor=(tab==="chat"&&!followBottom)?captureAnchor():null;
+ const done=()=>{if(followBottom&&tab==="chat")scrollBottom(false);else restoreAnchor(anchor);};
  const traj=Array.isArray(t.trajectory)?t.trajectory:[];
  const steps=traj.map(s=>`<div class="tstep"><b>第 ${esc(s.step)} 步</b> <span class="mut">${esc(fmtT(s.ts))}</span>
   ${s.tool_calls&&s.tool_calls.length?`<div>工具：${esc(s.tool_calls.join("、"))}</div>`:""}
@@ -3287,7 +3308,8 @@ function paintDetail(id){const el=$("traj-"+id),t=detailCache[id];if(!el||!t)ret
  ${t.acceptance?`<div class="mut">验收：${esc(t.acceptance)}</div>`:""}
  ${steps||'<p class="mut">尚未开始执行</p>'}
  ${t.evidence&&t.evidence.length?`<h4 style="margin:10px 0 4px;font-size:13.5px">证据</h4><pre>${esc(Array.isArray(t.evidence)?t.evidence.join("\n"):JSON.stringify(t.evidence,null,2))}</pre>`:""}
- ${t.result?`<h4 style="margin:10px 0 4px;font-size:13.5px">结果原文</h4><pre>${esc(JSON.stringify(t.result,null,2))}</pre>`:""}`;}
+ ${t.result?`<h4 style="margin:10px 0 4px;font-size:13.5px">结果原文</h4><pre>${esc(JSON.stringify(t.result,null,2))}</pre>`:""}`;
+ done();}
 async function loadDetail(id){try{detailCache[id]=await api("/mentos-app/api/tasks/"+encodeURIComponent(id));paintDetail(id);}
  catch(e){if(e.message==="unauth")showLogin();}}
 async function loadWatcher(){if(!watcherSel)return;
@@ -3389,7 +3411,17 @@ $("sidetoggle").onclick=()=>{const c=document.body.classList.toggle("side-collap
 $("burger").onclick=openDrawer;
 $("scrim").onclick=closeDrawer;
 $("tobottom").onclick=()=>{forceBottom=true;$("tobottom").classList.remove("show");scrollBottom(true);};
-addEventListener("scroll",()=>{if(tab==="chat"&&nearBottom())$("tobottom").classList.remove("show");},{passive:true});
+addEventListener("scroll",()=>{if(tab!=="chat")return;
+ if(Date.now()<progScrollUntil)return;
+ followBottom=nearBottom();
+ $("tobottom").classList.toggle("show",!followBottom);},{passive:true});
+addEventListener("wheel",e=>{if(tab==="chat"&&e.deltaY<0){followBottom=false;
+ $("tobottom").classList.add("show");}},{passive:true});
+let touchY=null;
+addEventListener("touchstart",e=>{touchY=e.touches[0].clientY;},{passive:true});
+addEventListener("touchmove",e=>{if(tab!=="chat"||touchY===null)return;
+ if(e.touches[0].clientY-touchY>6){followBottom=false;$("tobottom").classList.add("show");}
+ touchY=e.touches[0].clientY;},{passive:true});
 addEventListener("resize",fitBottom);
 if(window.visualViewport)visualViewport.addEventListener("resize",fitBottom);
 document.addEventListener("toggle",e=>{const d=e.target;
@@ -3397,7 +3429,7 @@ document.addEventListener("toggle",e=>{const d=e.target;
   const sum=d.querySelector("summary");if(!sum)return;
   const dock=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock"))||220;
   const r=sum.getBoundingClientRect(),limit=innerHeight-dock-12;
-  if(r.bottom>limit)scrollBy(0,r.bottom-limit);}},true);
+  if(r.bottom>limit){followBottom=false;progScroll(()=>scrollBy(0,r.bottom-limit));}}},true);
 let touchX=null;
 addEventListener("touchstart",e=>{touchX=e.touches[0].clientX;},{passive:true});
 addEventListener("touchend",e=>{if(touchX===null)return;
