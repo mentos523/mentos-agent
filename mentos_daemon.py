@@ -2578,7 +2578,8 @@ display:grid;place-items:center;font-weight:700;font-size:14px;color:#8a5a33;fle
 .abtn.primary{background:var(--ac);border-color:var(--ac);color:var(--bg);font-weight:600}
 .abtn.danger{color:var(--bad)} .abtn:disabled{opacity:.5;cursor:default}
 details.traj{margin-top:11px;border-top:1px solid var(--bd);padding-top:9px}
-details.traj summary{cursor:pointer;color:var(--mut);font-size:13.5px}
+details.traj{scroll-margin-bottom:calc(var(--dock,220px) + 28px)}
+details.traj summary{cursor:pointer;color:var(--mut);font-size:13.5px;padding:8px 0}
 .tstep{border-left:3px solid var(--bd);padding:5px 10px;margin:8px 0;font-size:13.5px;word-break:break-word}
 pre{white-space:pre-wrap;word-break:break-word;background:var(--pill);border:1px solid var(--bd);border-radius:12px;padding:10px;font-size:12.5px;max-height:44vh;overflow:auto}
 .empty{text-align:center;color:var(--mut);padding:36px 10px;font-size:15px}
@@ -2824,6 +2825,13 @@ let chats=[],currentChat=localStorage.getItem("mentosChat")||"main",library=null
  searchQ="",showArchived=false,forceBottom=true,lastChatSig="";
 const curChat=()=>chats.find(c=>c.id===currentChat)||{id:"main",title:"主聊天",kind:"main"};
 function nearBottom(){return innerHeight+scrollY>=document.documentElement.scrollHeight-160;}
+function fitBottom(){const comp=$("composer"),tabs=document.querySelector(".tabs");
+ const ch=comp&&comp.style.display!=="none"?comp.getBoundingClientRect().height:0;
+ const th=tabs&&getComputedStyle(tabs).position==="fixed"?tabs.getBoundingClientRect().height:0;
+ const dock=ch+th;
+ $("main").style.paddingBottom=(dock+28)+"px";
+ $("tobottom").style.bottom=(dock+18)+"px";
+ document.documentElement.style.setProperty("--dock",dock+"px");}
 function scrollBottom(smooth){requestAnimationFrame(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:smooth?"smooth":"auto"}));}
 function openDrawer(){document.body.classList.add("drawer");$("scrim").classList.add("show");}
 function closeDrawer(){document.body.classList.remove("drawer");$("scrim").classList.remove("show");}
@@ -2991,6 +2999,7 @@ function renderTabs(){
  $("main").className=tab==="chat"?"":"nocomposer";
  const c=$("conn");c.className="conn"+(connState==="bad"?" bad":connState==="busy"?" busy":"");
  $("conntext").textContent=connState==="bad"?"连接异常":connState==="busy"?"已连接 · 本地模型 忙碌":"已连接";
+ fitBottom();
 }
 function renderSide(){
  const el=$("side");if(!el)return;
@@ -3343,16 +3352,24 @@ async function send(){
  }catch(e){tempCard=null;render();
   if(e.message==="unauth")showLogin();else toast("发送失败："+e.message+"（内容已保留，可重试）");}
  sending=false;$("send").disabled=false;}
-function autoGrow(){const i=$("input");i.style.height="auto";i.style.height=Math.min(130,i.scrollHeight)+"px";}
+function autoGrow(){const i=$("input");i.style.height="auto";i.style.height=Math.min(130,i.scrollHeight)+"px";fitBottom();}
 function syncComposer(){const has=$("input").value.trim().length>0;
  $("send").style.display=has?"grid":"none";$("mic").style.display=has?"none":"grid";}
 $("input").addEventListener("input",()=>{autoGrow();syncComposer();});
-$("plus").onclick=()=>$("chips").classList.toggle("show");
+$("plus").onclick=()=>{$("chips").classList.toggle("show");fitBottom();};
 $("mic").onclick=()=>toast("语音暂未接入，先打字交代");
 $("burger").onclick=openDrawer;
 $("scrim").onclick=closeDrawer;
 $("tobottom").onclick=()=>{forceBottom=true;$("tobottom").classList.remove("show");scrollBottom(true);};
 addEventListener("scroll",()=>{if(tab==="chat"&&nearBottom())$("tobottom").classList.remove("show");},{passive:true});
+addEventListener("resize",fitBottom);
+if(window.visualViewport)visualViewport.addEventListener("resize",fitBottom);
+document.addEventListener("toggle",e=>{const d=e.target;
+ if(d.classList&&d.classList.contains("traj")&&d.open){fitBottom();
+  const sum=d.querySelector("summary");if(!sum)return;
+  const dock=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dock"))||220;
+  const r=sum.getBoundingClientRect(),limit=innerHeight-dock-12;
+  if(r.bottom>limit)scrollBy(0,r.bottom-limit);}},true);
 let touchX=null;
 addEventListener("touchstart",e=>{touchX=e.touches[0].clientX;},{passive:true});
 addEventListener("touchend",e=>{if(touchX===null)return;
