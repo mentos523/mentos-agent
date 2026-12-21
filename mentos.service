@@ -1,0 +1,18 @@
+[Unit]
+Description=mentos 本地个人助理守护进程 (Phase 1 只读)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+WorkingDirectory=%h/mentos
+ExecStart=/usr/bin/python3 %h/mentos/mentos_daemon.py
+Restart=on-failure
+RestartSec=5
+MemoryMax=512M
+CPUQuota=50%
+
+[Install]
+WantedBy=default.target

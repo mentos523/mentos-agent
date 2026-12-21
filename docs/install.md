@@ -1,0 +1,28 @@
+# 安装
+
+## 前置
+
+1. **本地模型**：llama.cpp 起一个 OpenAI 兼容服务（默认 `http://127.0.0.1:8080`），模型需支持工具调用（tool calling）。
+2. **Open WebUI**：Docker 或 pip 安装均可，默认 `http://127.0.0.1:4000`，建好管理员账号。mentos 界面复用它的登录态（同域反代时从 localStorage 取令牌，守护进程回 Open WebUI 校验管理员身份）。
+3. **Docker**：沙箱容器用。
+
+## 安装 mentos
+
+```bash
+git clone https://github.com/mentos523/mentos-agent.git
+cd mentos-agent
+./install.sh
+```
+
+脚本会：把守护进程装到 `~/mentos/`、记忆模板装到 `~/mentos-home/`（已存在不覆盖）、建沙箱容器、装 systemd 用户服务并启动。
+
+## 反代界面（可选，推荐）
+
+守护进程监听 `127.0.0.1:8790`，界面在 `/mentos-app/`。用 Caddy/nginx 把它和 Open WebUI 放在同一域名下，例如 Open WebUI 在 `/`、mentos 在 `/mentos-app/`，这样登录态共享。只在本机用也可以直接开 `http://127.0.0.1:8790/mentos-app/`，用 `~/mentos/token` 里的令牌登录。
+
+## 第一次使用
+
+1. 打开界面，确认右上角显示「已连接」。
+2. 在主聊天里派一个小任务，看任务卡和轨迹。
+3. 需要账号密码时它会弹保险柜录入卡；也可以在连接器页手动添加服务。
+4. 长期盯梢的活直接告诉它，它会自己写值守脚本并注册常驻。

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+token
+vault.enc
+vault.key
+tasks.db
+*.log

@@ -1,0 +1,13 @@
+[Unit]
+Description=mentos sandbox container + egress allowlist firewall + watcher supervisor (idempotent bring-up)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/mentos/mentos/sandbox/sandbox-up.sh
+RemainAfterExit=yes
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target
