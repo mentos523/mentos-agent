@@ -2775,8 +2775,34 @@ textarea{padding:8px 2px}
 @media(max-width:1023px){.side .shead{padding-top:calc(18px + env(safe-area-inset-top));margin:0 -18px;padding-left:18px;padding-right:18px}}
 .librow{display:flex;gap:14px;align-items:center;padding:14px 2px;border-bottom:1px solid var(--bd);cursor:pointer}
 .librow .lic{width:42px;height:42px;border-radius:12px;background:var(--pill);display:grid;place-items:center;font-size:19px;flex:none}
+/* ui10: PC 自适应 + 可收起侧边栏（桌面网页端式） */
+#sidetoggle{display:none}
+@media(min-width:1024px){
+ :root{--sidew:280px;--gap:48px;--pad:40px;--colw:1100px}
+ body.side-collapsed{--sidew:0px;--gap:0px;--colw:1180px}
+ .wrap{max-width:none;margin:0;padding:0 var(--pad);display:grid;
+  grid-template-columns:var(--sidew) minmax(0,1fr);column-gap:var(--gap);
+  transition:grid-template-columns .25s ease,column-gap .25s ease}
+ body.side-collapsed .side{display:none!important}
+ .top,.tabs,main,#banner,#login{grid-column:2;width:min(var(--colw),100%);margin-inline:auto;min-width:0}
+ .side{width:var(--sidew)}
+ .top.compact{left:calc(var(--pad) + var(--sidew) + var(--gap));
+  width:calc(100vw - var(--pad)*2 - var(--sidew) - var(--gap))}
+ .composer{left:calc(var(--pad) + var(--sidew) + var(--gap));right:var(--pad);padding-left:0;padding-right:0}
+ .cwrap{max-width:min(var(--colw),100%)}
+ #tobottom{left:calc(var(--pad) + var(--sidew) + var(--gap) + (100vw - var(--pad)*2 - var(--sidew) - var(--gap))/2)}
+ #sidetoggle{display:grid;place-items:center;position:fixed;top:20px;z-index:26;
+  left:calc(var(--pad) + var(--sidew) - 46px);width:40px;height:40px;border-radius:12px;
+  border:1px solid var(--bd);background:var(--card);color:var(--mut);cursor:pointer;
+  box-shadow:var(--shadow);transition:left .25s ease}
+ body.side-collapsed #sidetoggle{left:18px}
+ #sidetoggle:hover{color:var(--tx);background:var(--sel)}
+ #sidetoggle svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+}
+@media(min-width:1024px) and (max-width:1279px){:root{--sidew:240px;--gap:32px;--pad:24px}}
 </style></head><body>
 <div id="scrim"></div>
+<button id="sidetoggle" aria-label="收起/展开侧边栏" title="收起/展开侧边栏"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></svg></button>
 <button id="tobottom">↓ 回到底部</button>
 <div class="wrap">
 <aside class="side" id="side"></aside>
@@ -3357,6 +3383,9 @@ function syncComposer(){const has=$("input").value.trim().length>0;
 $("input").addEventListener("input",()=>{autoGrow();syncComposer();});
 $("plus").onclick=()=>{$("chips").classList.toggle("show");fitBottom();};
 $("mic").onclick=()=>toast("语音暂未接入，先打字交代");
+if(localStorage.getItem("mentosSideCollapsed")==="1")document.body.classList.add("side-collapsed");
+$("sidetoggle").onclick=()=>{const c=document.body.classList.toggle("side-collapsed");
+ localStorage.setItem("mentosSideCollapsed",c?"1":"0");setTimeout(fitBottom,280);};
 $("burger").onclick=openDrawer;
 $("scrim").onclick=closeDrawer;
 $("tobottom").onclick=()=>{forceBottom=true;$("tobottom").classList.remove("show");scrollBottom(true);};
