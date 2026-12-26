@@ -37,13 +37,20 @@ REQUIRED = [
     "mentos-home-template/USER.md", "mentos-home-template/MEMORY.md",
     "mentos-home-template/AGENTS.md",
     "CHANGELOG.md", "docs/donate-wechat.png", "docs/donate-alipay.jpg",
-    "install.sh", "mentos_daemon.py",
+    "install.sh", "mentos_daemon.py", "3d-viewer.html",
+    "3d-assets/three.module.js", "3d-assets/OrbitControls.js",
+    "3d-assets/GLTFLoader.js", "3d-assets/STLLoader.js",
+    "3d-assets/OBJLoader.js", "3d-assets/BufferGeometryUtils.js",
+    "screenshots/3d-studio.png", "screenshots/3d-toon.png",
+    "screenshots/3d-anime.png", "screenshots/3d-clay.png",
+    "screenshots/3d-ecommerce.png", "screenshots/markdown-390.png",
 ]
 readme = (ROOT / "README.md").read_text(encoding="utf-8")
 for rel in REQUIRED:
     check(f"exists {rel}", (ROOT / rel).is_file() and (ROOT / rel).stat().st_size > 0)
 for rel in ["docs/install.md", "docs/config.md", "docs/connectors.example.json",
-            "screenshots/chat.png", "CHANGELOG.md",
+            "screenshots/chat.png", "screenshots/3d-studio.png",
+            "screenshots/markdown-390.png", "CHANGELOG.md",
             "docs/donate-wechat.png", "docs/donate-alipay.jpg"]:
     check(f"README links {rel}", rel in readme)
 

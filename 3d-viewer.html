@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>mentos 3D 模型预览</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#101014;color:#f2f2f4;overflow:hidden}
+#app{display:flex;height:100dvh}
+#view{flex:1;position:relative;min-width:0}
+#view canvas{display:block;touch-action:none}
+#bar{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:8px;align-items:center;pointer-events:none;z-index:5}
+#bar a,#bar button{pointer-events:auto;background:rgba(28,28,34,.88);color:#fff;border:1px solid #3a3a44;border-radius:999px;padding:8px 14px;font-size:14px;text-decoration:none;cursor:pointer;backdrop-filter:blur(8px)}
+#title{font-weight:700;color:#22303e;text-shadow:0 1px 6px rgba(255,255,255,.9);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hint{position:absolute;left:12px;bottom:calc(10px + env(safe-area-inset-bottom));background:rgba(28,28,34,.8);border-radius:10px;padding:6px 10px;font-size:12.5px;color:#c9c9d1;z-index:5}
+#status{position:absolute;inset:0;display:grid;place-items:center;font-size:15px;color:#c9c9d1;z-index:4;text-align:center;padding:20px}
+#side{width:300px;flex:none;background:#1a1a20;border-left:1px solid #2c2c34;overflow-y:auto;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+#side h2{font-size:15px;margin:18px 0 8px}#side h2:first-child{margin-top:0}
+.mrow{display:block;width:100%;text-align:left;background:#23232b;color:#f2f2f4;border:1px solid #33333d;border-radius:12px;padding:10px 12px;margin:6px 0;cursor:pointer;font:inherit}
+.mrow.on{border-color:#4f8cff;background:#1d2a44}.mrow small{color:#9a9aa6;display:block;margin-top:2px}
+.dl{display:flex;gap:6px;flex-wrap:wrap}.dl button,.wide{background:#23232b;color:#f2f2f4;border:1px solid #3a3a46;border-radius:999px;padding:8px 14px;cursor:pointer;font:inherit;font-size:14px}
+.wide{width:100%;margin:6px 0}
+label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;margin:10px 0;color:#d8d8e0}
+label input[type=range]{flex:1;min-width:0}label input[type=color]{width:44px;height:30px;border:0;background:none;padding:0}
+label select{background:#23232b;color:#fff;border:1px solid #3a3a46;border-radius:8px;padding:6px}
+#menuBtn{display:none}
+@media(max-width:760px){#side{position:fixed;top:0;right:0;bottom:0;z-index:8;transform:translateX(105%);transition:transform .25s;width:min(320px,86vw);box-shadow:-8px 0 30px rgba(0,0,0,.5)}
+#side.open{transform:none}#menuBtn{display:block;margin-left:auto}}
+</style>
+<script type="importmap">{"imports":{"three":"/mentos-app/3d/assets/three.module.js"}}</script>
+</head><body>
+<div id="app">
+ <div id="view">
+  <div id="bar"><a href="/mentos-app/#chat">‹ 回对话</a><span id="title">3D 模型预览</span>
+  <button id="menuBtn">☰ 工具</button></div>
+  <div id="status">加载模型列表…</div>
+  <div id="hint">拖动旋转 · 双指/滚轮缩放 · 右键/双指拖动平移</div>
+ </div>
+ <aside id="side">
+  <h2>模型</h2><div id="models"></div>
+  <h2>下载模型文件</h2><div class="dl" id="downloads"></div>
+  <button class="wide" id="shot">导出当前视图 PNG</button>
+  <h2>导入模型</h2>
+  <button class="wide" id="importBtn">导入 glb / stl / obj 文件…</button>
+  <input type="file" id="importFile" accept=".glb,.gltf,.stl,.obj" hidden>
+  <h2>灯光</h2>
+  <label>主光强度 <input type="range" id="keyI" min="0" max="4" step="0.05" value="2.2"></label>
+  <label>主光角度 <input type="range" id="keyA" min="0" max="360" step="1" value="45"></label>
+  <label>环境光 <input type="range" id="ambI" min="0" max="2" step="0.05" value="0.55"></label>
+  <label>补光强度 <input type="range" id="fillI" min="0" max="2" step="0.05" value="0.6"></label>
+  <h2>材质</h2>
+  <label>颜色 <input type="color" id="matColor" value="#8fb7d9"></label>
+  <label>金属度 <input type="range" id="metal" min="0" max="1" step="0.01" value="0.15"></label>
+  <label>粗糙度 <input type="range" id="rough" min="0" max="1" step="0.01" value="0.45"></label>
+  <label>线框 <input type="checkbox" id="wire"></label>
+  <label>平面着色 <input type="checkbox" id="flat"></label>
+  <button class="wide" id="matReset">恢复模型原始材质</button>
+  <h2>渲染</h2>
+  <h2>渲染风格</h2>
+  <label>风格 <select id="styleSel" style="max-width:190px">
+   <optgroup label="写实/产品"><option value="studio">棚拍（原帖风）</option><option value="ecommerce">电商白底</option><option value="materialPreview">Blender 材质预览</option><option value="rendered">Blender Rendered 近似</option><option value="sketchfab">Sketchfab 展示</option><option value="threepoint">工作室三点布光</option><option value="dark">深色影棚</option><option value="clay">黏土渲染</option></optgroup>
+   <optgroup label="卡通/NPR"><option value="toon">经典卡通三档</option><option value="anime">三渲二柔和</option><option value="poster">海报贴纸二档</option><option value="shadeless">Shadeless 平涂</option><option value="lowpoly">低多边形</option></optgroup>
+   <optgroup label="技术/结构"><option value="wireframe">线框</option><option value="blueprint">蓝图</option><option value="xray">X 光透视</option><option value="normal">法线</option><option value="depth">深度</option><option value="matcap">MatCap 雕刻</option><option value="solid">Blender Solid</option><option value="cad">工程 CAD</option><option value="topology">拓扑网格</option></optgroup>
+   <optgroup label="材质展示"><option value="glass">玻璃</option><option value="pearl">珠光全息</option><option value="matte">哑光塑料</option><option value="gloss">烤漆清漆</option><option value="metal">金属</option><option value="chrome">镀铬</option><option value="gold">黄金</option><option value="leather">皮革布料</option><option value="jade">玉石蜡质</option><option value="ceramic">陶瓷釉面</option></optgroup>
+   <optgroup label="艺术"><option value="pixel">像素</option><option value="ps1">PS1 复古</option><option value="sketch">素描墨线</option><option value="watercolor">水彩</option><option value="oil">油画厚涂</option><option value="neon">赛博霓虹</option><option value="vaporwave">蒸汽波</option><option value="film">复古胶片</option><option value="noir">黑白 Noir</option></optgroup>
+  </select></label>
+  <label>时段 <select id="timeSel"><option value="none">风格默认</option><option value="dawn">黎明</option><option value="noon">中午</option><option value="dusk">黄昏</option><option value="blue">蓝调</option><option value="night">夜晚</option></select></label>
+  <label>配色 <select id="paletteSel"><option value="orig">原始配色</option><option value="clayblue">黏土蓝灰</option><option value="terracotta">暖陶</option><option value="mint">薄荷</option><option value="coral">珊瑚</option><option value="cream">奶油</option><option value="graphite">石墨</option></select></label>
+  <label>曝光 <input type="range" id="expI" min="0.4" max="2" step="0.02" value="1"></label>
+  <label>环境反射 <input type="range" id="envI" min="0" max="2" step="0.05" value="1"></label>
+  <label>描边粗细 <input type="range" id="outlineI" min="0" max="3" step="0.1" value="1"></label>
+  <label>背景 <input type="color" id="bg" value="#eef1f5"></label>
+  <label>地面阴影 <input type="checkbox" id="shadow" checked></label>
+  <label>描边 <input type="checkbox" id="edges" checked></label>
+  <label>地面网格 <input type="checkbox" id="grid"></label>
+  <label>坐标轴 <input type="checkbox" id="axes"></label>
+  <label>自动旋转 <input type="checkbox" id="spin"></label>
+  <label>视角 <select id="viewSel"><option value="iso">等轴</option><option value="front">正视</option><option value="top">俯视</option><option value="right">右视</option></select></label>
+  <button class="wide" id="fit">复位视角</button>
+  <div id="info" style="font-size:13px;color:#9a9aa6;margin-top:14px;line-height:1.6"></div>
+ </aside>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from '/mentos-app/3d/assets/OrbitControls.js';
+import {GLTFLoader} from '/mentos-app/3d/assets/GLTFLoader.js';
+import {STLLoader} from '/mentos-app/3d/assets/STLLoader.js';
+import {OBJLoader} from '/mentos-app/3d/assets/OBJLoader.js';
+const $=id=>document.getElementById(id);
+const tok=()=>localStorage.getItem('token')||'';
+const view=$('view'),status=$('status');
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.08;
+view.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+// 棚拍渐变背景（浅色棚拍渐变）
+function bgTexture(top,bottom){const c=document.createElement('canvas');c.width=2;c.height=512;
+ const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,512);
+ gr.addColorStop(0,top);gr.addColorStop(0.62,bottom);gr.addColorStop(1,bottom);
+ g.fillStyle=gr;g.fillRect(0,0,2,512);
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+let bgTex=bgTexture('#fbfcfe','#dde4ec');scene.background=bgTex;
+// 程序环境（无 HDRI 文件、无 CDN）：PMREM 采一间虚拟影棚，给 PBR 材质真实反射
+(function env(){const es=new THREE.Scene();es.background=new THREE.Color(0x30343c);
+ const box=(w,h,d,x,y,z,c,i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+  new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(i)}));
+  m.position.set(x,y,z);es.add(m);};
+ box(18,8,1,0,9,-10,0xffffff,14);      // 顶光箱
+ box(1,10,12,-11,3,0,0xdfeaff,5);     // 左冷光
+ box(1,10,12,11,2,2,0xfff0dd,3.2);    // 右暖光
+ box(20,1,20,0,-6,0,0x8a939e,1.1);    // 地面反光
+ const pm=new THREE.PMREMGenerator(renderer);
+ scene.environment=pm.fromScene(es,0.04).texture;pm.dispose();})();
+const camera=new THREE.PerspectiveCamera(45,1,0.1,5000);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.dampingFactor=0.08;
+const amb=new THREE.HemisphereLight(0xf4f8ff,0x9aa4ae,0.55);scene.add(amb);
+const key=new THREE.DirectionalLight(0xfff4e6,2.4);key.castShadow=true;
+key.shadow.mapSize.set(Math.min(devicePixelRatio,2)>1.5?2048:1024,Math.min(devicePixelRatio,2)>1.5?2048:1024);
+key.shadow.bias=-0.0004;key.shadow.normalBias=0.6;key.shadow.radius=6;
+scene.add(key);scene.add(key.target);
+const fill=new THREE.DirectionalLight(0xcfe4ff,0.55);fill.position.set(-60,30,-50);scene.add(fill);
+const rim=new THREE.DirectionalLight(0xffffff,0.9);rim.position.set(-30,50,-80);scene.add(rim);
+let grid=null,axes=null,model=null,modelName='',models=[],origMats=new Map(),baseColors=new Map(),radius=60;
+let edgeCfg={on:true,color:0x2e3a46,opacity:0.34},outlineGroup=null,curStyle='studio';
+let ground=null,contact=null,edgeGroup=null;
+// 地面：ShadowMaterial 接真实投影 + 径向渐变接触阴影（手机也便宜）
+function contactTexture(){const c=document.createElement('canvas');c.width=c.height=256;
+ const g=c.getContext('2d'),gr=g.createRadialGradient(128,128,10,128,128,128);
+ gr.addColorStop(0,'rgba(20,26,34,0.42)');gr.addColorStop(0.55,'rgba(20,26,34,0.20)');
+ gr.addColorStop(1,'rgba(20,26,34,0)');g.fillStyle=gr;g.fillRect(0,0,256,256);
+ return new THREE.CanvasTexture(c);}
+const contactTex=contactTexture();
+function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+(function loop(){requestAnimationFrame(loop);controls.autoRotate=$('spin').checked;controls.autoRotateSpeed=1.6;controls.update();renderer.render(scene,camera);})();
+function setStatus(t){status.textContent=t;status.style.display=t?'grid':'none';}
+async function api(path){const r=await fetch(path,{headers:{Authorization:'Bearer '+tok()}});
+ if(r.status===401)throw new Error('未登录：先回 mentos 界面登录再打开预览');
+ if(!r.ok)throw new Error('HTTP '+r.status);return r;}
+function frame(obj,viewName='iso'){
+ const box=new THREE.Box3().setFromObject(obj),c=box.getCenter(new THREE.Vector3()),
+ s=box.getSize(new THREE.Vector3());radius=Math.max(s.x,s.y,s.z,0.001);
+ controls.target.copy(c);
+ const d=radius*2.1/Math.min(1,camera.aspect*1.25),dirs={iso:[1,0.65,1],front:[0,0.15,1],top:[0,1,0.001],right:[1,0.15,0]};
+ const v=new THREE.Vector3(...(dirs[viewName]||dirs.iso)).normalize();
+ camera.position.copy(c).addScaledVector(v,d);camera.near=Math.max(d/100,0.01);camera.far=d*20;
+ camera.updateProjectionMatrix();controls.update();
+ key.position.copy(c).add(new THREE.Vector3(radius,radius*1.4,radius));
+ key.target.position.copy(c);
+ const sc=key.shadow.camera;sc.left=-radius;sc.right=radius;sc.top=radius;sc.bottom=-radius;
+ sc.near=radius*0.2;sc.far=radius*6;sc.updateProjectionMatrix();
+ if(ground)scene.remove(ground);
+ ground=new THREE.Mesh(new THREE.PlaneGeometry(radius*8,radius*8),
+  new THREE.ShadowMaterial({opacity:0.26}));
+ ground.rotation.x=-Math.PI/2;ground.position.set(c.x,box.min.y-0.02,c.z);
+ ground.receiveShadow=true;ground.visible=$('shadow').checked;scene.add(ground);
+ if(contact)scene.remove(contact);
+ const cw=Math.max(s.x,s.z)*1.45;
+ contact=new THREE.Mesh(new THREE.PlaneGeometry(cw,cw),
+  new THREE.MeshBasicMaterial({map:contactTex,transparent:true,depthWrite:false}));
+ contact.rotation.x=-Math.PI/2;contact.position.set(c.x,box.min.y-0.01,c.z);
+ contact.visible=$('shadow').checked;scene.add(contact);
+ if(grid)scene.remove(grid);grid=new THREE.GridHelper(radius*2.4,24,0x9fb0c0,0xc3cedb);
+ grid.position.set(c.x,box.min.y-0.01,c.z);grid.visible=$('grid').checked;scene.add(grid);
+ if(axes)scene.remove(axes);axes=new THREE.AxesHelper(radius);axes.position.copy(c);
+ axes.visible=$('axes').checked;scene.add(axes);
+ $('info').textContent=`尺寸 ${s.x.toFixed(1)} × ${s.y.toFixed(1)} × ${s.z.toFixed(1)} mm`;
+ return {box,c,s};
+}
+function applyMat(){
+ if(!model)return;
+ model.traverse(o=>{if(!o.isMesh)return;
+  if(!origMats.has(o.uuid))origMats.set(o.uuid,o.material);
+  o.material=new THREE.MeshStandardMaterial({color:$('matColor').value,
+   metalness:+$('metal').value,roughness:+$('rough').value,envMapIntensity:0.85,
+   wireframe:$('wire').checked,flatShading:$('flat').checked});
+  o.castShadow=true;o.receiveShadow=true;});
+}
+function showModel(obj,name){
+ if(model)scene.remove(model);
+ const bb=new THREE.Box3().setFromObject(obj),bs=bb.getSize(new THREE.Vector3());
+ if(Math.max(bs.x,bs.y,bs.z)<2)obj.scale.multiplyScalar(1000); // GLB 米制转 mm
+ model=obj;modelName=name;origMats=new Map();baseColors=new Map();scene.add(model);
+ // 保留模型原始逐部件颜色（原帖彩色来自脚本 mat()/color()），只增强 PBR 响应
+ model.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;
+  const ms=Array.isArray(o.material)?o.material:[o.material];
+  ms.forEach(m=>{if(m&&'envMapIntensity'in m){m.envMapIntensity=0.7;
+   // 部分导出的 GLB 无材质（纯白默认）；棚拍图是蓝灰黏土色，无色时按棚拍上色
+   if(m.color&&!m.map&&m.color.r>0.92&&m.color.g>0.92&&m.color.b>0.92)
+    m.color.set(0xa9bfd2);
+   if(m.metalness===0&&m.roughness===1)m.roughness=0.48;}});
+  const fm=Array.isArray(o.material)?o.material[0]:o.material;
+  origMats.set(o.uuid,o.material);
+  baseColors.set(o.uuid,(fm&&fm.color)?fm.color.getHex():0xa9bfd2);});
+ frame(model,$('viewSel').value);applyStyle();setStatus('');
+ $('title').textContent=name;
+ document.querySelectorAll('.mrow').forEach(b=>b.classList.toggle('on',b.dataset.name===name));
+ renderDownloads();
+}
+// 棚拍图的细描边：硬边线条，面数过大自动跳过保手机帧率
+function buildEdges(){
+ if(edgeGroup){scene.remove(edgeGroup);edgeGroup=null;}
+ if(!model||!$('edges').checked||!edgeCfg.on)return;
+ edgeGroup=new THREE.Group();let budget=260000;
+ model.updateWorldMatrix(true,true);
+ model.traverse(o=>{if(!o.isMesh||budget<=0)return;
+  const n=o.geometry.attributes.position?o.geometry.attributes.position.count:0;
+  if(n>budget)return;budget-=n;
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(o.geometry,32),
+   new THREE.LineBasicMaterial({color:edgeCfg.color,transparent:true,opacity:edgeCfg.opacity}));
+  e.matrixAutoUpdate=false;e.matrix.copy(o.matrixWorld);edgeGroup.add(e);});
+ scene.add(edgeGroup);
+}
+async function loadServerModel(m){
+ setStatus('加载 '+m.name+' …');
+ try{
+  const kind=m.files.glb?'glb':m.files.stl?'stl':'obj';
+  const r=await api(`/mentos-app/api/3d/file?model=${encodeURIComponent(m.name)}&kind=${kind}`);
+  const buf=await r.arrayBuffer();let obj;
+  if(kind==='glb')obj=(await new GLTFLoader().parseAsync(buf,'')).scene;
+  else if(kind==='stl'){const g=new STLLoader().parse(buf);
+   obj=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x8fb7d9,roughness:.45,metalness:.15}));}
+  else obj=new OBJLoader().parse(new TextDecoder().decode(buf));
+  showModel(obj,m.name);
+ }catch(e){setStatus('加载失败：'+e.message);}
+}
+function renderDownloads(){
+ const m=models.find(x=>x.name===modelName),box=$('downloads');box.innerHTML='';
+ if(!m){box.textContent='导入的本地模型无服务器文件';return;}
+ for(const kind of ['glb','obj','stl','pipe','svg'])if(m.files[kind]){
+  const b=document.createElement('button');b.textContent='⬇ '+kind.toUpperCase();
+  b.onclick=async()=>{try{const r=await api(`/mentos-app/api/3d/file?model=${encodeURIComponent(m.name)}&kind=${kind}&dl=1`);
+   const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());
+   a.download=m.files[kind];a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+   catch(e){alert('下载失败：'+e.message);}};
+  box.appendChild(b);}
+}
+async function init(){
+ try{
+  const data=await (await api('/mentos-app/api/3d/models')).json();
+  models=data.models||[];
+  const box=$('models');box.innerHTML='';
+  for(const m of models){const b=document.createElement('button');b.className='mrow';b.dataset.name=m.name;
+   b.innerHTML='';b.textContent=m.name;
+   const s=document.createElement('small');s.textContent=(m.bbox?m.bbox+' · ':'')+Object.keys(m.files).join('/');
+   b.appendChild(s);b.onclick=()=>{loadServerModel(m);$('side').classList.remove('open');};
+   box.appendChild(b);}
+  const want=new URLSearchParams(location.search).get('model');
+  const first=models.find(m=>m.name===want)||models[0];
+  if(first)loadServerModel(first);else setStatus('还没有模型。回对话让 mentos 做一个，或在侧边栏导入。');
+ }catch(e){setStatus(e.message);}
+}
+$('menuBtn').onclick=()=>$('side').classList.toggle('open');
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ setStatus('导入 '+f.name+' …');
+ try{const buf=await f.arrayBuffer(),ext=f.name.split('.').pop().toLowerCase();let obj;
+  if(ext==='glb'||ext==='gltf')obj=(await new GLTFLoader().parseAsync(buf,'')).scene;
+  else if(ext==='stl')obj=new THREE.Mesh(new STLLoader().parse(buf),
+   new THREE.MeshStandardMaterial({color:0x8fb7d9,roughness:.45,metalness:.15}));
+  else obj=new OBJLoader().parse(new TextDecoder().decode(buf));
+  showModel(obj,f.name);$('side').classList.remove('open');
+ }catch(err){setStatus('导入失败：'+err.message);}};
+$('shot').onclick=()=>{renderer.render(scene,camera);
+ const a=document.createElement('a');a.href=renderer.domElement.toDataURL('image/png');
+ a.download=(modelName||'model')+'.png';a.click();};
+function lights(){key.intensity=+$('keyI').value;amb.intensity=+$('ambI').value;fill.intensity=+$('fillI').value;
+ const a=+$('keyA').value*Math.PI/180,c=controls.target;
+ key.position.set(c.x+Math.cos(a)*radius*1.5,c.y+radius*1.4,c.z+Math.sin(a)*radius*1.5);}
+['keyI','keyA','ambI','fillI'].forEach(id=>$(id).oninput=lights);
+['matColor','metal','rough','wire','flat'].forEach(id=>$(id).oninput=applyMat);
+$('matReset').onclick=()=>{if(model)model.traverse(o=>{if(o.isMesh&&origMats.has(o.uuid))o.material=origMats.get(o.uuid);});};
+
+// ===== 风格预设引擎（外勤六分册 presets.md 落地，Three 0.160 无后处理模块：材质/灯光/色调/CSS滤镜/低清渲染实现）=====
+const PALETTES={orig:null,clayblue:0xa9bfd2,terracotta:0xc47a52,mint:0x8fd0b8,coral:0xf08a72,cream:0xf0e2c8,graphite:0x4a4f57};
+const TIMES={none:null,
+ dawn:{key:0xffd9b0,km:0.85,amb:0.8,exp:0.95,bg:['#f7e3cf','#cfd9e6']},
+ noon:{key:0xffffff,km:1.15,amb:1.1,exp:1.05,bg:['#fbfdff','#d7e6f2']},
+ dusk:{key:0xff9a4d,km:0.95,amb:0.62,exp:0.98,bg:['#f6c48f','#7d7fa8']},
+ blue:{key:0x9db8ff,km:0.55,amb:0.7,exp:0.9,bg:['#8fa8d8','#3c4a72']},
+ night:{key:0xbfd2ff,km:0.45,amb:0.32,exp:0.85,bg:['#232a3d','#0d1018']}};
+const TONE={aces:THREE.ACESFilmicToneMapping,agx:THREE.AgXToneMapping,reinhard:THREE.ReinhardToneMapping,cineon:THREE.CineonToneMapping,none:THREE.NoToneMapping};
+// mat: orig|clay|toon3|toon2|anime|shadeless|lowpoly|wire|blueprint|xray|normal|depth|matcap|solid|cad|topology|glass|pearl|matte|gloss|metal|chrome|gold|leather|jade|ceramic|neon|vapor|sketch
+const STYLES={
+ studio:{bg:['#fbfcfe','#dde4ec'],tone:'aces',exp:1.08,key:2.4,amb:0.55,fill:0.55,env:0.85,mat:'orig',edges:1},
+ ecommerce:{bg:['#ffffff','#f2f2f2'],tone:'reinhard',exp:1.0,key:2.0,amb:0.85,fill:0.7,env:1.0,mat:'orig',edges:0},
+ materialPreview:{bg:['#3a3f47','#23262c'],tone:'agx',exp:1.0,key:1.6,amb:0.5,fill:0.5,env:1.15,mat:'orig',edges:0},
+ rendered:{bg:['#e8edf3','#b9c6d4'],tone:'agx',exp:1.05,key:3.0,amb:0.45,fill:0.45,env:0.9,mat:'orig',edges:0,time:1},
+ sketchfab:{bg:['#2b2f36','#17191e'],tone:'aces',exp:1.02,key:2.2,amb:0.42,fill:0.6,env:0.95,mat:'orig',edges:0,filter:'contrast(1.06) saturate(1.08)'},
+ threepoint:{bg:['#f4f6f9','#cfd8e2'],tone:'aces',exp:1.06,key:2.8,amb:0.38,fill:0.8,env:0.75,mat:'orig',edges:0,time:1},
+ dark:{bg:['#26262e','#101014'],tone:'aces',exp:1.0,key:2.6,amb:0.3,fill:0.5,env:0.7,mat:'orig',edges:0},
+ clay:{bg:['#d8d8d8','#b5b5b5'],tone:'aces',exp:1.05,key:2.2,amb:0.65,fill:0.55,env:0.45,mat:'clay',edges:0,time:1},
+ toon:{bg:['#fdf6e9','#f3e2c2'],tone:'none',exp:1,key:2.4,amb:0.9,fill:0.3,env:0,mat:'toon3',edges:0,outline:{w:0.006,c:0x1c1c22},time:1},
+ anime:{bg:['#eef4fb','#cfdff0'],tone:'none',exp:1,key:2.1,amb:1.0,fill:0.45,env:0,mat:'anime',edges:0,outline:{w:0.0035,c:null},time:1},
+ poster:{bg:['#fff3d6','#ffd98a'],tone:'none',exp:1,key:2.6,amb:1.0,fill:0.2,env:0,mat:'toon2',edges:0,outline:{w:0.011,c:0x141414},time:1},
+ shadeless:{bg:['#f2f2f2','#e2e2e2'],tone:'none',exp:1,key:0,amb:0,fill:0,env:0,mat:'shadeless',edges:0,shadow:0},
+ lowpoly:{bg:['#eaf3fb','#c4dcee'],tone:'aces',exp:1.05,key:2.3,amb:0.6,fill:0.5,env:0.35,mat:'lowpoly',edges:0,time:1},
+ wireframe:{bg:['#14181f','#0c0f14'],tone:'none',exp:1,key:0,amb:0,fill:0,env:0,mat:'wire',edges:1,edgeColor:0x7fd4ff,edgeOpacity:0.9,shadow:0},
+ blueprint:{bg:['#0a2a5e','#071e44'],tone:'none',exp:1,key:0,amb:0,fill:0,env:0,mat:'blueprint',edges:1,edgeColor:0xbfe6ff,edgeOpacity:0.95,grid:1,shadow:0},
+ xray:{bg:['#06121c','#030a12'],tone:'none',exp:1,key:0,amb:0,fill:0,env:0,mat:'xray',edges:0,shadow:0,filter:'brightness(1.15)'},
+ normal:{bg:['#202028','#141418'],tone:'none',exp:1,key:0,amb:0,fill:0,env:0,mat:'normal',edges:0,shadow:0},
+ depth:{bg:['#101014','#08080c'],tone:'none',exp:1,key:0,amb:0,fill:0,env:0,mat:'depth',edges:0,shadow:0},
+ matcap:{bg:['#3c3c42','#26262c'],tone:'none',exp:1,key:0,amb:0,fill:0,env:0,mat:'matcap',edges:0},
+ solid:{bg:['#565a60','#3e4146'],tone:'none',exp:1,key:1.8,amb:0.75,fill:0.4,env:0,mat:'solid',edges:0},
+ cad:{bg:['#eef2f6','#d5dde6'],tone:'reinhard',exp:1,key:2.0,amb:0.8,fill:0.55,env:0.5,mat:'cad',edges:1,edgeColor:0x54677c,edgeOpacity:0.55,time:1},
+ topology:{bg:['#1c1f26','#12141a'],tone:'none',exp:1,key:1.4,amb:0.7,fill:0.3,env:0,mat:'topology',edges:1,edgeColor:0xffb454,edgeOpacity:0.85,shadow:0},
+ glass:{bg:['#eef4f8','#c8d6e2'],tone:'aces',exp:1.08,key:2.4,amb:0.6,fill:0.6,env:1.3,mat:'glass',edges:0},
+ pearl:{bg:['#f6f0fa','#d9cdea'],tone:'aces',exp:1.06,key:2.3,amb:0.6,fill:0.6,env:1.25,mat:'pearl',edges:0},
+ matte:{bg:['#f7f8fa','#dfe5ec'],tone:'aces',exp:1.06,key:2.1,amb:0.7,fill:0.55,env:0.55,mat:'matte',edges:0,time:1},
+ gloss:{bg:['#fbfcfe','#dde4ec'],tone:'aces',exp:1.08,key:2.5,amb:0.55,fill:0.6,env:1.05,mat:'gloss',edges:0,time:1},
+ metal:{bg:['#eef1f5','#c9d2dd'],tone:'aces',exp:1.05,key:2.6,amb:0.4,fill:0.7,env:1.25,mat:'metal',edges:0},
+ chrome:{bg:['#2a2e36','#15181e'],tone:'aces',exp:1.05,key:2.2,amb:0.35,fill:0.6,env:1.5,mat:'chrome',edges:0},
+ gold:{bg:['#2e2a22','#171410'],tone:'aces',exp:1.06,key:2.4,amb:0.4,fill:0.6,env:1.4,mat:'gold',edges:0},
+ leather:{bg:['#f3ece2','#dccbb2'],tone:'aces',exp:1.05,key:2.2,amb:0.6,fill:0.55,env:0.6,mat:'leather',edges:0,time:1},
+ jade:{bg:['#eef6f0','#cfe4d4'],tone:'aces',exp:1.07,key:2.4,amb:0.65,fill:0.6,env:1.0,mat:'jade',edges:0},
+ ceramic:{bg:['#fbfcfe','#e3e8ef'],tone:'aces',exp:1.1,key:2.2,amb:0.6,fill:0.6,env:1.0,mat:'ceramic',edges:0,time:1},
+ pixel:{bg:['#cfe8ff','#8fc7e8'],tone:'none',exp:1,key:2.2,amb:0.9,fill:0.35,env:0,mat:'toon3',edges:0,outline:{w:0.005,c:0x20303e},pixel:0.22,shadow:0},
+ ps1:{bg:['#20242e','#10131a'],tone:'none',exp:1,key:1.9,amb:0.75,fill:0.3,env:0,mat:'lowpoly',edges:0,pixel:0.16,filter:'contrast(1.12) saturate(0.82)',shadow:0},
+ sketch:{bg:['#f7f2e6','#efe6d2'],tone:'none',exp:1,key:2.0,amb:1.05,fill:0.25,env:0,mat:'sketch',edges:1,edgeColor:0x2b2b2b,edgeOpacity:0.8,filter:'grayscale(1) contrast(1.08)',shadow:0},
+ watercolor:{bg:['#f8f3e8','#eee3cf'],tone:'none',exp:1,key:2.0,amb:1.0,fill:0.4,env:0,mat:'toon3',edges:1,edgeColor:0x5a4a3a,edgeOpacity:0.35,filter:'saturate(1.25) contrast(0.94) brightness(1.05)'},
+ oil:{bg:['#efe6d8','#d9c8ae'],tone:'aces',exp:1.04,key:2.5,amb:0.55,fill:0.5,env:0.5,mat:'lowpoly',edges:0,filter:'saturate(1.45) contrast(1.14)'},
+ neon:{bg:['#05060f','#0a0620'],tone:'aces',exp:1.1,key:1.2,amb:0.25,fill:0.4,env:0.7,mat:'neon',edges:1,edgeColor:0x00e5ff,edgeOpacity:0.9,filter:'saturate(1.6) contrast(1.15)',shadow:0},
+ vaporwave:{bg:['#ff9ad5','#5a4ae0'],tone:'aces',exp:1.08,key:1.8,amb:0.55,fill:0.5,env:0.8,mat:'vapor',edges:1,edgeColor:0x00f0ff,edgeOpacity:0.55,grid:1,filter:'saturate(1.35)',shadow:0},
+ film:{bg:['#e9e2d4','#cbbfa4'],tone:'cineon',exp:1.02,key:2.3,amb:0.55,fill:0.5,env:0.6,mat:'orig',edges:0,filter:'sepia(0.38) contrast(1.08) brightness(0.98)',time:1},
+ noir:{bg:['#3a3a3a','#111111'],tone:'aces',exp:1.0,key:3.2,amb:0.12,fill:0.05,env:0.25,mat:'orig',edges:0,filter:'grayscale(1) contrast(1.35) brightness(0.96)'}};
+function gradientTex(vals){const c=document.createElement('canvas');c.width=vals.length;c.height=1;
+ const g=c.getContext('2d');vals.forEach((v,i)=>{g.fillStyle=`rgb(${v},${v},${v})`;g.fillRect(i,0,1,1);});
+ const t=new THREE.CanvasTexture(c);t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;return t;}
+const grad3=gradientTex([70,160,255]),grad2=gradientTex([90,255]),gradSoft=gradientTex([110,175,225,255]);
+function matcapTex(){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ const gr=g.createRadialGradient(96,84,8,128,128,150);
+ gr.addColorStop(0,'#ffffff');gr.addColorStop(0.35,'#b9c4cf');gr.addColorStop(0.72,'#5d6874');gr.addColorStop(1,'#23272e');
+ g.fillStyle=gr;g.fillRect(0,0,256,256);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+let matcapT=null;
+function styleMaterial(kind,base){
+ const pal=PALETTES[$('paletteSel').value];
+ const col=new THREE.Color(pal!==null&&pal!==undefined?pal:base);
+ const env=+$('envI').value;
+ switch(kind){
+  case 'clay':return new THREE.MeshStandardMaterial({color:pal?col:0xc9c9c9,roughness:0.85,metalness:0,envMapIntensity:0.45*env});
+  case 'toon3':return new THREE.MeshToonMaterial({color:col,gradientMap:grad3});
+  case 'toon2':return new THREE.MeshToonMaterial({color:col,gradientMap:grad2});
+  case 'anime':return new THREE.MeshToonMaterial({color:col,gradientMap:gradSoft});
+  case 'shadeless':return new THREE.MeshBasicMaterial({color:col});
+  case 'lowpoly':return new THREE.MeshStandardMaterial({color:col,roughness:0.92,metalness:0,flatShading:true,envMapIntensity:0.35*env});
+  case 'wire':return new THREE.MeshBasicMaterial({color:0x0e2a3d,transparent:true,opacity:0.35});
+  case 'blueprint':return new THREE.MeshBasicMaterial({color:0x14509e,transparent:true,opacity:0.55});
+  case 'xray':return new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+   uniforms:{c:{value:new THREE.Color(0x4dd8ff)}},
+   vertexShader:'varying vec3 n;varying vec3 v;void main(){n=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.0);v=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+   fragmentShader:'uniform vec3 c;varying vec3 n;varying vec3 v;void main(){float f=pow(1.0-abs(dot(normalize(n),normalize(v))),3.0);gl_FragColor=vec4(c,f*0.95+0.04);}'});
+  case 'normal':return new THREE.MeshNormalMaterial({flatShading:false});
+  case 'depth':return new THREE.MeshDepthMaterial();
+  case 'matcap':if(!matcapT)matcapT=matcapTex();return new THREE.MeshMatcapMaterial({matcap:matcapT,color:pal?col:0xffffff});
+  case 'solid':return new THREE.MeshStandardMaterial({color:pal?col:0x9aa0a8,roughness:0.95,metalness:0});
+  case 'cad':return new THREE.MeshStandardMaterial({color:pal?col:0xb8c6d4,roughness:0.55,metalness:0.08,envMapIntensity:0.5*env});
+  case 'topology':return new THREE.MeshStandardMaterial({color:0x3a4152,roughness:0.85,metalness:0,flatShading:true});
+  case 'glass':return new THREE.MeshPhysicalMaterial({color:pal?col:0xffffff,roughness:0.06,metalness:0,transmission:1,thickness:Math.max(radius*0.35,1),ior:1.5,envMapIntensity:1.3*env,transparent:false});
+  case 'pearl':return new THREE.MeshPhysicalMaterial({color:pal?col:0xf4eefc,roughness:0.22,metalness:0.1,iridescence:0.9,iridescenceIOR:1.35,clearcoat:0.7,envMapIntensity:1.25*env});
+  case 'matte':return new THREE.MeshStandardMaterial({color:col,roughness:0.68,metalness:0,envMapIntensity:0.55*env});
+  case 'gloss':return new THREE.MeshPhysicalMaterial({color:col,roughness:0.32,metalness:0,clearcoat:1,clearcoatRoughness:0.07,envMapIntensity:1.05*env});
+  case 'metal':return new THREE.MeshStandardMaterial({color:pal?col:0xc8ccd2,roughness:0.32,metalness:0.95,envMapIntensity:1.25*env});
+  case 'chrome':return new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.05,metalness:1,envMapIntensity:1.5*env});
+  case 'gold':return new THREE.MeshStandardMaterial({color:0xd8a83c,roughness:0.24,metalness:1,envMapIntensity:1.4*env});
+  case 'leather':return new THREE.MeshPhysicalMaterial({color:pal?col:0x9a6a4a,roughness:0.78,metalness:0,sheen:0.7,sheenRoughness:0.55,sheenColor:new THREE.Color(0xd8b48f),envMapIntensity:0.6*env});
+  case 'jade':return new THREE.MeshPhysicalMaterial({color:pal?col:0x7fc79b,roughness:0.28,metalness:0,transmission:0.5,thickness:Math.max(radius*0.4,1),ior:1.45,envMapIntensity:1.0*env});
+  case 'ceramic':return new THREE.MeshPhysicalMaterial({color:pal?col:0xf6f8fa,roughness:0.14,metalness:0,clearcoat:0.85,clearcoatRoughness:0.12,envMapIntensity:1.0*env});
+  case 'neon':return new THREE.MeshStandardMaterial({color:0x141428,roughness:0.35,metalness:0.4,emissive:new THREE.Color(pal?pal:0xff2bd6),emissiveIntensity:0.55,envMapIntensity:0.7*env});
+  case 'vapor':return new THREE.MeshStandardMaterial({color:pal?col:0xffb7e2,roughness:0.38,metalness:0.25,emissive:0x4422aa,emissiveIntensity:0.35,envMapIntensity:0.8*env});
+  case 'sketch':return new THREE.MeshToonMaterial({color:0xf5efe0,gradientMap:grad3});
+  default:return null; // orig: 恢复原始材质
+ }
+}
+function buildOutline(cfg){
+ if(outlineGroup){scene.remove(outlineGroup);outlineGroup=null;}
+ const ow=+$('outlineI').value;
+ if(!model||!cfg||ow<=0)return;
+ outlineGroup=new THREE.Group();let budget=400000;
+ model.updateWorldMatrix(true,true);
+ const diag=radius*1.4;
+ model.traverse(o=>{if(!o.isMesh||budget<=0)return;
+  const n=o.geometry.attributes.position?o.geometry.attributes.position.count:0;
+  if(n>budget)return;budget-=n;
+  const base=baseColors.get(o.uuid)||0x888888;
+  const c=cfg.c!==null&&cfg.c!==undefined?cfg.c:new THREE.Color(base).multiplyScalar(0.35).getHex();
+  const m=new THREE.Mesh(o.geometry,new THREE.MeshBasicMaterial({color:c,side:THREE.BackSide}));
+  m.matrixAutoUpdate=false;
+  const sc=1+(cfg.w*ow*diag)/Math.max(radius,0.001);
+  const center=new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3());
+  const mm=new THREE.Matrix4().makeTranslation(center.x,center.y,center.z)
+   .multiply(new THREE.Matrix4().makeScale(sc,sc,sc))
+   .multiply(new THREE.Matrix4().makeTranslation(-center.x,-center.y,-center.z))
+   .multiply(o.matrixWorld);
+  m.matrix.copy(mm);outlineGroup.add(m);});
+ scene.add(outlineGroup);
+}
+function applyStyle(){
+ const id=$('styleSel').value,st=STYLES[id]||STYLES.studio;curStyle=id;
+ const tm=TIMES[$('timeSel').value];
+ const useTime=tm&&(st.time||['toon','anime','poster','lowpoly'].includes(id));
+ if(bgTex)bgTex.dispose();
+ const bg=useTime?tm.bg:st.bg;bgTex=bgTexture(bg[0],bg[1]);scene.background=bgTex;
+ renderer.toneMapping=TONE[st.tone]||THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=st.exp*(useTime?tm.exp:1)*(+$('expI').value);
+ key.color.set(useTime?tm.key:0xfff4e6);
+ $('keyI').value=(st.key*(useTime?tm.km:1)).toFixed(2);
+ $('ambI').value=(st.amb*(useTime?tm.amb:1)).toFixed(2);
+ $('fillI').value=st.fill;lights();
+ rim.intensity=(id==='noir'?0.15:id==='neon'?1.6:id==='vaporwave'?1.3:0.9);
+ rim.color.set(id==='neon'?0x00e5ff:id==='vaporwave'?0xff5fd2:0xffffff);
+ fill.color.set(id==='neon'?0xff2bd6:id==='vaporwave'?0x7a5cff:0xcfe4ff);
+ renderer.domElement.style.filter=st.filter||'';
+ const pr=st.pixel?Math.max(0.12,st.pixel):Math.min(devicePixelRatio,2);
+ renderer.setPixelRatio(pr);resize();
+ renderer.domElement.style.imageRendering=st.pixel?'pixelated':'';
+ edgeCfg={on:!!st.edges,color:st.edgeColor||0x2e3a46,opacity:st.edgeOpacity||0.34};
+ if(st.grid!==undefined){$('grid').checked=!!st.grid;if(grid)grid.visible=!!st.grid;}
+ const sh=st.shadow===0?false:true;$('shadow').checked=sh;
+ if(ground)ground.visible=sh;if(contact)contact.visible=sh;
+ if(model)model.traverse(o=>{if(!o.isMesh)return;
+  const base=baseColors.get(o.uuid)||0xa9bfd2;
+  if(st.mat==='orig'){if(origMats.has(o.uuid))o.material=origMats.get(o.uuid);
+   const pal=PALETTES[$('paletteSel').value];
+   const ms=Array.isArray(o.material)?o.material:[o.material];
+   ms.forEach(m=>{if(!m)return;if('envMapIntensity'in m)m.envMapIntensity=st.env*(+$('envI').value);
+    if(pal&&m.color)m.color.set(pal);else if(m.color)m.color.set(base);});}
+  else o.material=styleMaterial(st.mat,base);
+  o.castShadow=sh;o.receiveShadow=sh;});
+ buildEdges();buildOutline(st.outline);
+}
+['styleSel','timeSel','paletteSel'].forEach(id=>$(id).onchange=applyStyle);
+['expI','envI','outlineI'].forEach(id=>$(id).oninput=applyStyle);
+$('shadow').onchange=e=>{if(ground)ground.visible=e.target.checked;
+ if(contact)contact.visible=e.target.checked;};
+$('edges').onchange=()=>buildEdges();
+$('bg').oninput=e=>scene.background=new THREE.Color(e.target.value);
+$('grid').onchange=e=>{if(grid)grid.visible=e.target.checked;};
+$('axes').onchange=e=>{if(axes)axes.visible=e.target.checked;};
+$('viewSel').onchange=e=>{if(model)frame(model,e.target.value);};
+$('fit').onclick=()=>{if(model)frame(model,$('viewSel').value);};
+(function(){const q=new URLSearchParams(location.search);
+ if(q.get('style')&&STYLES[q.get('style')])$('styleSel').value=q.get('style');
+ if(q.get('time'))$('timeSel').value=q.get('time');
+ if(q.get('palette'))$('paletteSel').value=q.get('palette');})();
+init();
+</script></body></html>

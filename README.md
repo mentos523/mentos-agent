@@ -14,6 +14,8 @@
 - **连接器**：把你常用的服务接进来，它能自己添加、检测状态；缺凭据时自动弹保险柜向你要，不会空转猜密码。
 - **不空转**：重复出错会强制换方法，再不行停下汇报卡点；每个任务有预算，留出收口份额，终局必须给结论。
 - **同意机制**：默认直接执行；你也可以改成破坏性动作先弹窗同意，并选择保持同意一段时间。
+- **3D 建模预览**：让它做模型（齿轮、支架、外壳这类），产物放沙箱 `workspace/models/<名字>/`，对话页常驻「预览模型」入口进可操控 3D 页：拖动旋转、缩放平移，侧边栏调灯光/材质/线框，风格预设（棚拍、卡通、动漫、黏土、电商白底等）与时段一键切换，可导入 glb/stl/obj、下载模型文件、导出当前视图 PNG。three.js 资产本地 vendored，不走 CDN。
+- **Markdown 全面渲染**：对话汇总、你的气泡、任务卡、审批、轨迹、错误与值守描述都按 Markdown 渲染——标题、表格（对齐+横滚）、嵌套/任务列表、引用、围栏代码块（语言标签）、链接与图片；自写安全渲染器先转义防 XSS，链接只放行 http/https/mailto。日志与证据原文保持纯文本。
 
 ## 依赖
 
@@ -53,6 +55,18 @@ cd mentos-agent
 
 ![审批](screenshots/approvals.png)
 ![设置](screenshots/settings.png)
+
+3D 预览风格预设（同一模型：棚拍 / 卡通 / 动漫 / 黏土 / 电商白底）：
+
+![3D 棚拍](screenshots/3d-studio.png)
+![3D 卡通](screenshots/3d-toon.png)
+![3D 动漫](screenshots/3d-anime.png)
+![3D 黏土](screenshots/3d-clay.png)
+![3D 电商白底](screenshots/3d-ecommerce.png)
+
+Markdown 渲染（手机宽度，表格横滚不溢出）：
+
+![Markdown](screenshots/markdown-390.png)
 
 ## 提示词
 

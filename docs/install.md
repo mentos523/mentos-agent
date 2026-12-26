@@ -14,7 +14,7 @@ cd mentos-agent
 ./install.sh
 ```
 
-脚本会：把守护进程装到 `~/mentos/`、记忆模板装到 `~/mentos-home/`（已存在不覆盖）、建沙箱容器、装 systemd 用户服务并启动。
+脚本会：把守护进程与 3D 预览页（`3d-viewer.html` + 本地 three.js 资产 `3d-assets/`，不走 CDN）装到 `~/mentos/`、记忆模板装到 `~/mentos-home/`（已存在不覆盖）、建沙箱容器与模型目录 `~/mentos-sandbox/workspace/models/`、装 systemd 用户服务并启动。让 mentos 做 3D 模型时产物放 `workspace/models/<名字>/`（glb/stl/obj），对话页「预览模型」即可打开；目录可用环境变量 `MENTOS_MODELS_DIR` 改。
 
 ## 反代界面（可选，推荐）
 
